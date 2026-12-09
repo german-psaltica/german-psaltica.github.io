@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
   {{ $js := resources.Get "js/main.js" | minify | fingerprint }}
   <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+  <script defer src="https://a.datenbau.com/script.js" data-website-id="987f15ac-66bc-4979-a295-088f3929a057"></script>
 </head>
 <body data-base="{{ site.Home.RelPermalink }}" class="{{ if .IsHome }}is-home{{ end }}">
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
