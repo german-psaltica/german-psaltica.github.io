@@ -37,6 +37,7 @@
   <header class="site-header">
     <div class="container site-header__inner">
       <a class="brand" href="{{ "/" | relURL }}" aria-label="German Psaltica – Notenbibliothek, zur Startseite">
+        {{ partial "gp-logo.html" . }}
         <span class="brand__text">
           <span class="brand__name">German Psaltica</span>
           <span class="brand__sub">Notenbibliothek</span>
@@ -80,6 +81,7 @@
       <div class="footer__grid">
         <div class="footer__brand">
           <a class="brand brand--footer" href="{{ "/" | relURL }}">
+            {{ partial "gp-logo.html" . }}
             <span class="brand__text">
               <span class="brand__name">German Psaltica</span>
               <span class="brand__sub">Notenbibliothek</span>
