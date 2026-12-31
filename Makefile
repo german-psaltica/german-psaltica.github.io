@@ -14,6 +14,7 @@ generate:
 
 build: generate
 	$(HUGO) --minify --cleanDestinationDir $(if $(BASEURL),--baseURL "$(BASEURL)")
+	@test ! -e public/library/.github || (echo "Private notation workflow files must not be published." >&2; exit 1)
 
 serve: generate
 	$(HUGO) server --bind 127.0.0.1 --port $(PORT) --disableFastRender
