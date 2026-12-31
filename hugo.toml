@@ -30,6 +30,7 @@ timeZone = "Europe/Vienna"
   [[module.mounts]]
     source = "notations"
     target = "static/library"
+    files = ["! .github/**"]
 
 [markup.goldmark.renderer]
   unsafe = true
