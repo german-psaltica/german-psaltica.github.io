@@ -973,6 +973,7 @@ def main() -> int:
     # or unapproved files are part of this index.
     index = ROOT / "static" / "catalog-index.json"
     index.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "data" / "taxonomy.json", ROOT / "static" / "catalog-taxonomy.json")
     index.write_text(json.dumps({
         "schema": 1,
         "folders": sorted({folder for record in records for folder in
