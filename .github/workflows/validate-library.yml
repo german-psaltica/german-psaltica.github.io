@@ -1,0 +1,39 @@
+name: Validate catalogue change
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.NOTATIONS_READ_TOKEN }}
+          persist-credentials: false
+      - run: python3 scripts/test_gp_metadata.py
+      - run: node scripts/test_catalog_metadata.js
+      - run: node --check assets/js/main.js
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y poppler-utils
+          curl -fsSL -o "$RUNNER_TEMP/hugo.deb" "https://github.com/gohugoio/hugo/releases/download/v0.169.0/hugo_extended_0.169.0_linux-amd64.deb"
+          sudo dpkg -i "$RUNNER_TEMP/hugo.deb"
+      - name: Build without deployment
+        run: make build
+      - name: Verify that existing catalog and private assets are safe
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p=pathlib.Path("public/catalog-index.json")
+          assert p.exists()
+          data=json.loads(p.read_text())
+          assert len(data["documents"]) == sum(1 for f in pathlib.Path("notations").rglob("*") if f.is_file() and f.suffix.lower()==".pdf")
+          assert all(d["path"].lower().endswith(".pdf") for d in data["documents"])
+          for prohibited in [".github",".gp-audio",".gp-metadata"]:
+              assert not (pathlib.Path("public/library") / prohibited).exists()
+          PY

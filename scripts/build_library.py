@@ -36,6 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+from gp_metadata import metadata_for, labels as metadata_labels
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "notations"
@@ -608,6 +609,14 @@ def build_doc_record(pdf: Path) -> dict[str, Any]:
             ]
         ),
     }
+    metadata = metadata_for(SOURCE, rel_pdf.as_posix(), mode, record["archive"], status)
+    record["metadata"] = metadata
+    if metadata.get("title"):
+        record["title"] = metadata["title"]
+    if "modes" in metadata:
+        record["mode"] = metadata["modes"][0] if len(metadata["modes"]) == 1 else None
+        record["modeLabel"] = ", ".join(f"{n}. Modus" for n in metadata["modes"]) or None
+    record["search"] = make_search_text([record["search"], record["title"], *metadata_labels(metadata)])
     return record
 
 
@@ -841,6 +850,7 @@ def write_section_pages(
             "createdLabel": record["createdLabel"],
             "status": record["status"],
             "search": record["search"],
+            "metadata": record["metadata"],
             "weight": weight_for(pdf.name),
             "generated": True,
         }
@@ -931,6 +941,16 @@ def main() -> int:
         for child in sorted(tree["children"].values(), key=lambda item: natural_key(item["name"]))
     ]
 
+    # The audio directory contains only approved, hash-matched MP3s. Never mount
+    # a private submission bucket or an entire metadata directory publicly.
+    audio_out = ROOT / "static" / "recordings"
+    audio_out.mkdir(parents=True, exist_ok=True)
+    desired_audio = {rec["url"].split("/")[-1] for record in records for rec in record["metadata"].get("recordings", [])}
+    for path in audio_out.glob("*.mp3"):
+        if re.fullmatch(r"[a-f0-9]{40}\.mp3", path.name) and path.name not in desired_audio:
+            path.unlink()
+    for name in sorted(desired_audio):
+        shutil.copyfile(SOURCE / ".gp-audio" / name, audio_out / name)
     total_pages = sum(record["pages"] for record in records)
     total_bytes = sum(record["bytes"] for record in records)
     data = {
@@ -948,6 +968,17 @@ def main() -> int:
         json.dumps(data, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+
+    # Public index for the contribution form. No submission account details
+    # or unapproved files are part of this index.
+    index = ROOT / "static" / "catalog-index.json"
+    index.parent.mkdir(parents=True, exist_ok=True)
+    index.write_text(json.dumps({
+        "schema": 1,
+        "folders": sorted({folder for record in records for folder in
+                   [record["sectionKey"], *[p.as_posix() for p in Path(record["sectionKey"]).parents if p.as_posix() != "."]]}),
+        "documents": [{"path": r["path"], "title": r["title"], "metadata": r["metadata"]} for r in records],
+    }, ensure_ascii=False, separators=(",",":")) + "\n", encoding="utf-8")
 
     if not args.no_thumbs:
         prune_thumbs({record["thumbId"] for record in records})

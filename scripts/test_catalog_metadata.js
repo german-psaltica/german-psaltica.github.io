@@ -1,0 +1,14 @@
+const assert = require("node:assert/strict");
+const gp = require("../assets/js/catalog-metadata.js");
+assert(gp.matchesDate({occasion_types:"fixed",fixed_date:"01-06"},"2027-01-19","old"));
+assert(!gp.matchesDate({occasion_types:"fixed",fixed_date:"01-06"},"2027-01-06","old"));
+assert(gp.matchesDate({occasion_types:"fixed",fixed_date:"01-06"},"2027-01-06","new"));
+assert(gp.matchesDate({occasion_types:"pascha",pascha_offset:0},"2027-05-02","new"));
+assert(gp.matchesDate({occasion_types:"pascha",pascha_offset:-7},"2027-04-25","old"));
+assert(gp.matchesDate({occasion_types:"weekly",weekday:7},"2027-05-02","new"));
+assert(!gp.matchesDate({},"2027-05-02","new"));
+assert(gp.matches({books:["menaion","octoechos"]},"books","octoechos"));
+assert(!gp.matches({books:["menaion"]},"books","triodion"));
+assert(gp.matches({},"books","unknown"));
+assert(gp.matches({recordings:[]},"recordings","no"));
+console.log("11 metadata/calendar filter checks passed");
