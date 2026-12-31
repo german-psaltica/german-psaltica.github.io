@@ -15,11 +15,12 @@ Approved email addresses only. The editor pre-creates each approved account, and
 
 A portal submission is a GitHub pull request referencing a private submission UUID, which the editor can audit against verified email membership in Supabase. Public commits contain document metadata but not private email addresses or review notes.
 
-## Deployment checklist (not yet activated)
+## Submitting and updating scores
 
-1. Create a Free Supabase project in an EU region, apply migration, configure email OTP with a sender/SMTP provider.
-2. Seed the first editor and verify the editor's approved email account.
-3. Deploy the backend and configure its two separate repository-scoped GitHub credentials securely.
-4. Extend the trusted publication workflow to validate the metadata and recording manifest against immutable PDF hashes, then test against a private staging submission.
-5. Configure the front-end's Supabase URL and publishable key. Only then link the portal from the public site.
-6. Test contributor read/write restrictions, editor publication, rejected submissions, expired sessions, and no public leakage.
+Choose a new score or search for an existing score to update. The second option keeps its repository path and public URL, copies existing catalogue metadata into the form, and records the reviewed source PDF hash. The trusted workflow rejects stale updates and prevents new submissions from replacing existing files. The private guard manifest is never published. Audio remains optional and must be submitted with the updated score to bind it to the new PDF hash.
+
+An editor checks the submitted file and approves it. The protected workflow records the exact approved revision in Git history, updates the public catalogue and waits for deployment. No account email or private submission notes are published.
+
+## Operation
+
+The portal uses the Free Supabase project, restricted membership, custom SMTP, server-only repository-scoped GitHub credentials and the existing GitHub Pages deployment. Keep unrestricted signup disabled and renew repository-scoped credentials before expiry. Validate both an actual new submission and a replacement before relying on the portal for routine publication.
