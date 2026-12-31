@@ -129,7 +129,7 @@ Deno.serve(async(req)=>{
     const role="contributor";
     const old=await service.from("gp_members").select("*").eq("email",email).maybeSingle();
     need(!old.data,"Adresse bereits vorhanden.",409);
-    const created=await service.auth.admin.createUser({email,email_confirm:false});need(!created.error&&created.data.user,"Konto konnte nicht angelegt werden.",409);
+    const created=await service.auth.admin.inviteUserByEmail(email,{redirectTo:ORIGIN+"/redaktion/"});need(!created.error&&created.data.user,"Einladung konnte nicht gesendet werden.",409);
     const r=await service.from("gp_members").insert({email,user_id:created.data.user!.id,role});
     need(!r.error,"Freischaltung fehlgeschlagen.",503);await audit(null,user.id,"invite",{role});return json({ok:true});
   }

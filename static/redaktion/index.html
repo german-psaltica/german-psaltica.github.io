@@ -13,10 +13,10 @@
 <main>
 <section id="login" class="login-panel">
 <p class="eyebrow">Privater Zugang</p><h1>Bei German Psaltica anmelden</h1><p>Nur freigeschaltete E-Mail-Adressen können Noten einreichen oder prüfen.</p>
-<form id="email-form"><label>E-Mail-Adresse<input id="email" type="email" autocomplete="email" required placeholder="name@beispiel.at"></label><button>Login-Code anfordern</button></form>
+<form id="email-form"><label>E-Mail-Adresse<input id="email" type="email" autocomplete="email" required placeholder="name@beispiel.at"></label><button>Login-Code anfordern</button><button type="button" class="secondary" id="invite-code">Einladungscode eingeben</button></form>
 <form id="code-form" hidden><label>Einmaliger Login-Code<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" required></label><button>Anmelden</button><button type="button" class="secondary" id="back-email">Andere E-Mail-Adresse</button></form>
 </section>
-<div id="app" hidden>
+<div id="app" hidden><p id="session-account" class="session-account" hidden></p>
 <nav class="tabs" aria-label="Redaktionsnavigation"><button data-view="upload" class="active">Noten einreichen</button><button data-view="submissions">Einreichungen</button><button data-view="members" data-editor hidden>Zugänge</button></nav>
 <section id="upload" class="view">
 <div class="intro"><p class="eyebrow">Neue Einreichung</p><h1>Noten einreichen</h1><p>Dokument und Angaben werden vor Veröffentlichung redaktionell geprüft.</p></div>
@@ -36,7 +36,7 @@
 </form>
 </section>
 <section id="submissions" class="view" hidden><div class="intro"><h1>Einreichungen</h1><p>Alle Vorgänge bleiben nachvollziehbar. Nur die Redaktion kann veröffentlichen.</p><button id="refresh" class="secondary">Aktualisieren</button></div><div id="submission-list" class="entries"></div></section>
-<section id="members" class="view" hidden><div class="intro"><h1>Freigeschaltete Zugänge</h1><p>Neue Konten können nach Freischaltung einen Login-Code anfordern.</p></div><form id="invite-form" class="form-section"><label>E-Mail-Adresse<input id="invite-email" type="email" required></label><button>Als Mitwirkende freischalten</button></form><div id="member-list" class="entries"></div></section>
+<section id="members" class="view" hidden><div class="intro"><h1>Freigeschaltete Zugänge</h1><p>Neue Mitwirkende erhalten einen einmaligen Einladungscode. Nach der Aktivierung melden sie sich mit einem Login-Code an.</p></div><form id="invite-form" class="form-section"><label>E-Mail-Adresse<input id="invite-email" type="email" required></label><button>Als Mitwirkende freischalten</button></form><div id="member-list" class="entries"></div></section>
 </div>
 <p id="status" role="status" aria-live="polite"></p>
 </main><footer>German Psaltica · Notenbibliothek für byzantinische Kirchenmusik</footer>
