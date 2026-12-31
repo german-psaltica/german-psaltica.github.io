@@ -5,8 +5,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Redaktion · German Psaltica</title>
-<link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="portal.css?v=20261231-revisions">
-<script src="portal-config.js" defer></script><script src="portal.js?v=20261231-revisions" defer></script>
+<link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="portal.css?v=20261231-manage">
+<script src="portal-config.js" defer></script><script src="portal.js?v=20261231-manage" defer></script>
 </head>
 <body>
 <header class="masthead"><a class="brand" href="../"><img src="../favicon.svg" alt="" width="44" height="44"><span><strong>German Psaltica</strong><small>Redaktionsbereich</small></span></a><a href="../library/" class="textlink">Zur Notenbibliothek</a><button type="button" class="secondary" id="logout" hidden>Abmelden</button></header>
@@ -17,7 +17,7 @@
 <form id="code-form" hidden><label>Einmaliger Login-Code<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" required></label><button>Anmelden</button><button type="button" class="secondary" id="back-email">Andere E-Mail-Adresse</button></form>
 </section>
 <div id="app" hidden><p id="session-account" class="session-account" hidden></p>
-<nav class="tabs" aria-label="Redaktionsnavigation"><button data-view="upload" class="active">Noten einreichen</button><button data-view="submissions">Einreichungen</button><button data-view="members" data-editor hidden>Zugänge</button></nav>
+<nav class="tabs" aria-label="Redaktionsnavigation"><button data-view="upload" class="active">Noten einreichen</button><button data-view="submissions">Einreichungen</button><button data-view="manage" data-editor hidden>Dokument verwalten</button><button data-view="members" data-editor hidden>Zugänge</button></nav>
 <section id="upload" class="view">
 <div class="intro"><p class="eyebrow">Neue Einreichung</p><h1>Noten einreichen</h1><p>Dokument und Angaben werden vor Veröffentlichung redaktionell geprüft.</p></div>
 <form id="upload-form">
@@ -38,6 +38,40 @@
 </form>
 </section>
 <section id="submissions" class="view" hidden><div class="intro"><h1>Einreichungen</h1><p>Alle Vorgänge bleiben nachvollziehbar. Nur die Redaktion kann veröffentlichen.</p><div class="actions"><button type="button" data-view="upload">Neue Einreichung</button><button id="refresh" class="secondary">Aktualisieren</button></div></div><div id="submission-list" class="entries"></div></section>
+<section id="manage" class="view" hidden data-editor>
+<div class="intro"><h1>Dokument verwalten</h1><p>Vorhandene Noten verschieben, umbenennen, neu klassifizieren oder aus der öffentlichen Bibliothek entfernen. Keine erneute PDF nötig.</p></div>
+<form id="manage-form">
+<div class="form-section">
+<h2>1. Dokument auswählen</h2>
+<label>Dokument suchen<input id="manage-doc-search" type="search" placeholder="Titel, Fest, Ordner …" autocomplete="off"></label>
+<label>Dokument auswählen <span>*</span><select id="manage-existing" required><option value="">Dokument auswählen…</option></select></label>
+<p id="manage-search-count" class="search-hint" role="status"></p>
+<div id="manage-selected-doc" class="selected-doc" hidden><strong id="manage-selected-title"></strong><small id="manage-selected-path"></small><a id="manage-selected-pdf" target="_blank" rel="noopener noreferrer">Öffentliche PDF öffnen</a></div>
+<p id="manage-inspection" role="status" class="search-hint"></p>
+</div>
+<fieldset id="manage-action-fields" class="form-section management-fields" disabled>
+<legend>2. Änderung auswählen</legend>
+<label>Aktion<select id="manage-operation"><option value="move">Verschieben / Dateiname ändern</option><option value="metadata">Titel, Filter und liturgische Angaben ändern</option><option value="remove">Aus Bibliothek entfernen</option></select></label>
+<fieldset id="manage-move-fields" class="management-fields">
+<label>Zielordner <span>*</span><select id="manage-folder" required><option value="">Auswählen…</option></select></label>
+<label>PDF-Dateiname <span>*</span><input id="manage-filename" required maxlength="250" placeholder="Dateiname.pdf"></label>
+<div class="selected-doc"><small>Neuer Pfad</small><strong id="manage-target-preview"></strong></div>
+<p class="management-warning">Beim Verschieben oder Umbenennen ändert sich der bisherige PDF-Link. PDF, vorhandene Angaben und Aufnahmen bleiben erhalten.</p>
+</fieldset>
+<div id="manage-remove-warning" class="management-warning" hidden>Das Dokument wird aus der öffentlichen Bibliothek entfernt. Alte öffentliche Links funktionieren danach nicht mehr. Die PDF bleibt in der GitHub-Historie wiederherstellbar.</div>
+</fieldset>
+<fieldset id="manage-meta-fields" class="form-section management-fields" hidden disabled><legend>Liturgische Angaben ändern</legend><label>Titel <span>*</span><input id="manage-title" maxlength="250" required></label><div class="row" id="manage-taxonomy-fields"></div>
+<label>Modus <small>Mehrere Modi möglich; leer lassen, falls nicht bekannt.</small><div class="modes" id="manage-modes"></div></label>
+<label>Fest / Gedenktag<input id="manage-feast" maxlength="250" placeholder="z. B. Theophanie"></label>
+<div class="row"><label>Liturgischer Anlass<select id="manage-occasion"><option value="">Ohne Angabe</option><option value="fixed">Festes Datum</option><option value="pascha">Beweglich (relativ zu Pascha)</option><option value="weekly">Wöchentlich</option><option value="general">Allgemein</option></select></label><label id="manage-fixed-wrap" hidden>Liturgisches Datum (MM-TT)<input id="manage-fixed" placeholder="01-06" pattern="[0-9]{2}-[0-9]{2}"></label><label id="manage-pascha-wrap" hidden>Tage relativ zu Pascha<input id="manage-pascha" type="number" min="-100" max="100" placeholder="0 = Pascha"></label><label id="manage-weekday-wrap" hidden>Wochentag<select id="manage-weekday"><option value="">Auswählen…</option><option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option><option value="7">Sonntag</option></select></label></div>
+<div class="row"><label>Komponist<input id="manage-composer" maxlength="250"></label><label>Übersetzung<input id="manage-translator" maxlength="250"></label><label>Bearbeitung<input id="manage-arranger" maxlength="250"></label><label>Quelle<input id="manage-source" maxlength="250"></label></div></fieldset>
+
+<div class="form-section"><h2>3. Änderung bestätigen</h2><p id="manage-summary">Wähle zuerst ein Dokument.</p>
+<label class="check"><input id="manage-confirm" type="checkbox" required disabled>Ich habe Dokument, Änderung und Ziel geprüft und möchte die Änderung veröffentlichen.</label>
+<button id="manage-submit" type="submit" disabled>Änderung veröffentlichen</button>
+<small class="publish-hint">Die Veröffentlichung dauert in der Regel einige Minuten. Den Fortschritt siehst du unter Einreichungen.</small></div>
+</form>
+</section>
 <section id="members" class="view" hidden><div class="intro"><h1>Freigeschaltete Zugänge</h1><p>Neue Mitwirkende erhalten einen einmaligen Einladungscode. Nach der Aktivierung melden sie sich mit einem Login-Code an.</p></div><form id="invite-form" class="form-section"><label>E-Mail-Adresse<input id="invite-email" type="email" required></label><button>Als Mitwirkende freischalten</button></form><div id="member-list" class="entries"></div></section>
 </div>
 <p id="status" role="status" aria-live="polite"></p>

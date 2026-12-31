@@ -54,15 +54,41 @@ async function gh(repo:string,endpoint:string,method="GET",body?:unknown){
  if(!r.ok)throw new PortalError("GitHub-Vorgang fehlgeschlagen (HTTP "+r.status+").",502);
  return r.status===204?{}:await r.json();
 }
-async function officialTarget(path:string){
+async function officialIndex(){
  const t=await gh(NOTES,"git/trees/master?recursive=1");
- need(!t.truncated,"Notenverzeichnis unvollständig.",503);
+ need(!t.truncated&&Array.isArray(t.tree),"Notenverzeichnis unvollständig.",503);
+ return t;
+}
+async function officialTarget(path:string, index?:any){
+ const t=index||await officialIndex();
  const parent=path.slice(0,path.lastIndexOf("/"));
  need(t.tree.some((x:any)=>x.path===parent&&x.type==="tree"),"Zielordner nicht vorhanden.");
  const existing=t.tree.find((x:any)=>x.path===path);need(!existing||(existing.type==="blob"&&existing.mode==="100644"),"Ungültige Zieldatei.");
  const fold=path.normalize("NFC").toLocaleLowerCase("de");
  need(!t.tree.some((x:any)=>x.path!==path&&x.path.normalize("NFC").toLocaleLowerCase("de")===fold),"Ähnlicher Dateiname existiert bereits.");
  return existing;
+}
+const sidecarPath=(path:string)=>".gp-metadata/"+path+".json";
+function officialFile(index:any,path:string){
+ const entry=index.tree.find((x:any)=>x.path===path);
+ need(!entry||(entry.type==="blob"&&entry.mode==="100644"&&SHA.test(entry.sha)),"Ungültige Zieldatei.");
+ return entry;
+}
+async function officialDocument(path:string,index?:any){
+ const t=index||await officialIndex(), pdf=await officialTarget(path,t);
+ need(pdf&&SHA.test(pdf.sha),"Dokument nicht mehr vorhanden.",409);
+ const side=officialFile(t,sidecarPath(path));
+ let raw:Record<string,unknown>={};
+ if(side){
+  need(side.size>0&&side.size<=32*1024,"Metadatendatei zu groß.",409);
+  const blob=await gh(NOTES,"git/blobs/"+side.sha);
+  need(blob.encoding==="base64"&&blob.size===side.size,"Ungültige Metadatendatei.",409);
+  const bytes=Uint8Array.from(atob(String(blob.content).replace(/\s/g,"")),c=>c.charCodeAt(0));
+  need(await digest(bytes)===side.sha,"Metadaten stimmen nicht überein.",409);
+  try{raw=JSON.parse(new TextDecoder().decode(bytes))}catch{throw new PortalError("Metadaten ungültig.",409)}
+  need(raw&&typeof raw==="object"&&!Array.isArray(raw),"Metadaten ungültig.",409);
+ }
+ return {pdf_sha:pdf.sha,metadata_sha:side?.sha||null,metadata:raw,index:t};
 }
 function encode64(data:Uint8Array){let out="";for(let i=0;i<data.length;i+=0x6000)out+=String.fromCharCode(...data.subarray(i,i+0x6000));return btoa(out)}
 async function digest(data:Uint8Array){
@@ -133,6 +159,58 @@ Deno.serve(async(req)=>{
     const r=await service.from("gp_members").insert({email,user_id:created.data.user!.id,role});
     need(!r.error,"Freischaltung fehlgeschlagen.",503);await audit(null,user.id,"invite",{role});return json({ok:true});
   }
+  if(action==="inspectDocument"){
+    need(isEditor,"Redaktion erforderlich.",403);
+    const path=pdfPath(body.path), current=await officialDocument(path);
+    const fields=[...Object.keys(enumFields),...textFields,"modes","fixed_date","pascha_offset","weekday"];
+    const metadata=Object.fromEntries(fields.filter(k=>k in current.metadata).map(k=>[k,current.metadata[k]]));
+    return json({path,pdf_sha:current.pdf_sha,metadata_sha:current.metadata_sha,metadata});
+  }
+  if(action==="manageDocument"){
+    need(isEditor,"Redaktion erforderlich.",403);
+    need(body.confirmed===true,"Redaktionelle Änderung ausdrücklich bestätigen.");
+    const operation=body.operation;need(["move","metadata","remove"].includes(operation),"Ungültige Änderung.");
+    const source=pdfPath(body.source), current=await officialDocument(source);
+    need(body.expected_sha===current.pdf_sha&&body.expected_meta_sha===current.metadata_sha,"Dokument oder Angaben wurden inzwischen geändert. Bitte neu auswählen.",409);
+    let target:string|null=operation==="remove"?null:source, metadata:Record<string,unknown>|null=null;
+    if(operation==="move"){
+      target=pdfPath(body.target);
+      need(target!==source,"Bitte neuen Zielordner oder Dateinamen wählen.");
+      need(!await officialTarget(target,current.index)&&!officialFile(current.index,sidecarPath(target)),"Ziel ist bereits belegt.",409);
+    }else if(operation==="metadata"){
+      const records=current.metadata.recordings??[];
+      need(Array.isArray(records)&&records.length<=5&&(!records.length||current.metadata.pdf_sha===current.pdf_sha),"Vorhandene Aufnahmen stimmen nicht mit der PDF überein.",409);
+      metadata={...validateMeta(body.metadata),pdf_sha:current.pdf_sha,recordings:records};
+    }
+    const label=operation==="move"?"Verschieben/Umbenennen":operation==="metadata"?"Angaben ändern":"Aus Bibliothek entfernen";
+    const title=text(body.title,250)||source.split("/").pop()!;
+    const recordMeta={...(metadata||{}),title,management:{operation,source,target}};
+    // A management record is never an upload draft; no storage files are required.
+    const add=await service.from("gp_submissions").insert({owner_id:user.id,state:"submitting",target_path:target||source,metadata:recordMeta,note:"",rights_confirmed:true,pdf_required:false,submission_kind:"legacy",target_base_sha:current.pdf_sha}).select("*").single();
+    need(!add.error&&add.data,"Änderung konnte nicht gespeichert werden.",503);
+    const id=add.data.id;
+    try{
+      const command={schema:1,operation,source,target,pdf_sha:current.pdf_sha,metadata_sha:current.metadata_sha,metadata};
+      const entry=await blobEntry(".gp-review/manage.json",new TextEncoder().encode(JSON.stringify(command,null,2)+"\n"));
+      const base=await gh(SUB,"git/ref/heads/main"), parent=base.object.sha, commit=await gh(SUB,"git/commits/"+parent);
+      const tree=await gh(SUB,"git/trees","POST",{base_tree:commit.tree.sha,tree:[entry]});
+      const made=await gh(SUB,"git/commits","POST",{message:"Redaktionelle Katalogänderung "+id,tree:tree.sha,parents:[parent]});
+      need(SHA.test(made.sha),"Ungültiger Git-Commit.",502);
+      const branch="portal-"+id;await gh(SUB,"git/refs","POST",{ref:"refs/heads/"+branch,sha:made.sha});
+      const pr=await gh(SUB,"pulls","POST",{title:label+": "+title.slice(0,100),body:"Redaktionell bestätigte Änderung "+id,head:branch,base:"main"});
+      await transition(id,"submitting","approving",{github_pr:pr.number,github_head:made.sha,reviewer_id:user.id,reviewed_at:new Date().toISOString()});
+      await audit(id,user.id,"management_approved",{operation,pr:pr.number,head:made.sha});
+      try{
+        await gh(NOTES,"actions/workflows/publish-submission.yml/dispatches","POST",{ref:"master",inputs:{submission_number:String(pr.number),mode:"publish",reviewed_commit:made.sha}});
+        await transition(id,"approving","publishing");
+        return json({ok:true,id,pr:pr.number});
+      }catch(e){await transition(id,"approving","failed",{failure:"Veröffentlichung prüfen; nicht blind erneut starten."});throw e}
+    }catch(e){
+      const existing=await rowById(id);
+      if(existing.state==="submitting")await transition(id,"submitting","failed",{failure:"Redaktionelle Änderung fehlgeschlagen."});
+      throw e;
+    }
+  }
   if(action==="begin"){
     const path=pdfPath(body.path),metadata=validateMeta(body.metadata);
     const kind=body.kind??"new";need(kind==="new"||kind==="replace","Ungültige Einreichungsart.");
@@ -146,7 +224,7 @@ Deno.serve(async(req)=>{
   }
   const row=await rowById(body.id);
   if(action==="submit"){
-    need(row.owner_id===user.id&&row.state==="draft","Eigener Entwurf erforderlich.",403);
+    need(row.pdf_required===true&&row.owner_id===user.id&&row.state==="draft","Eigener Entwurf erforderlich.",403);
     await transition(row.id,"draft","submitting");
     try{
       const data=await asset(row,"score.pdf"),header=new TextDecoder().decode(data.slice(0,16)),tail=new TextDecoder().decode(data.slice(-2048));
@@ -173,7 +251,7 @@ Deno.serve(async(req)=>{
     }catch(e){await transition(row.id,"submitting","failed",{failure:"Einreichung fehlgeschlagen; Redaktion kontaktieren."});throw e}
   }
   if(action==="approve"){
-    need(isEditor&&row.state==="submitted","Redaktion und offene Einreichung erforderlich.",403);
+    need(isEditor&&row.state==="submitted"&&row.pdf_required===true,"Redaktion und offene Einreichung erforderlich.",403);
     need(SHA.test(body.reviewed_commit||"")&&body.reviewed_commit===row.github_head,"Geprüfter Commit stimmt nicht überein.",409);
     const current=await officialTarget(pdfPath(row.target_path));if(row.submission_kind!=="legacy")need((current?.sha||null)===row.target_base_sha,"Die veröffentlichte Note wurde inzwischen geändert. Bitte neu prüfen und einreichen.",409);
     const pr=await gh(SUB,"pulls/"+row.github_pr);need(pr.state==="open"&&!pr.draft&&pr.head.sha===row.github_head&&pr.base.ref==="main"&&pr.head.repo.full_name===SUB,"GitHub-Einreichung wurde geändert.",409);
@@ -185,7 +263,7 @@ Deno.serve(async(req)=>{
     }catch(e){await transition(row.id,"approving","failed",{failure:"Veröffentlichung prüfen; nicht blind erneut starten."});throw e}
   }
   if(action==="reject"){
-    need(isEditor&&row.state==="submitted","Redaktion und offene Einreichung erforderlich.",403);
+    need(isEditor&&row.state==="submitted"&&row.pdf_required===true,"Redaktion und offene Einreichung erforderlich.",403);
     await transition(row.id,"submitted","approving");
     try{await gh(SUB,"pulls/"+row.github_pr,"PATCH",{state:"closed"});await transition(row.id,"approving","rejected",{rejection_reason:text(body.reason||"Nicht freigegeben.",2000),reviewer_id:user.id,reviewed_at:new Date().toISOString()});await audit(row.id,user.id,"rejected");return json({ok:true});}
     catch(e){await transition(row.id,"approving","failed",{failure:"Ablehnung überprüfen."});throw e}
@@ -196,10 +274,13 @@ Deno.serve(async(req)=>{
       const pr=await gh(SUB,"pulls/"+row.github_pr);
       const comments=await gh(SUB,"issues/"+row.github_pr+"/comments?per_page=100");
       if(pr.state==="closed"&&!pr.merged&&comments.some((c:any)=>c.body.includes("Geprüfter Stand `"+row.github_head+"` erfolgreich veröffentlicht."))){
-        await transition(row.id,"publishing","published");await audit(row.id,user.id,"publication_confirmed");
+        await transition(row.id,"publishing","published");await audit(row.id,user.id,"publication_confirmed");return json({ok:true,state:"published"});
+      }
+      if(pr.state==="open"&&comments.some((c:any)=>c.body==="Veröffentlichung des geprüften Stands `"+row.github_head+"` fehlgeschlagen. Bitte GitHub Actions prüfen.")){
+        await transition(row.id,"publishing","failed",{failure:"Veröffentlichung fehlgeschlagen. GitHub Actions prüfen; nicht blind erneut starten."});await audit(row.id,user.id,"publication_failed");return json({ok:true,state:"failed"});
       }
     }
-    return json({ok:true});
+    return json({ok:true,state:row.state});
   }
   throw new PortalError("Unbekannte Aktion.");
  }catch(e){if(e instanceof PortalError)return json({error:e.message},e.status);console.error("Portal request failed");return json({error:"Vorgang fehlgeschlagen. Bitte später erneut versuchen."},500);}

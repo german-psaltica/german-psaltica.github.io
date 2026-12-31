@@ -21,6 +21,10 @@ Choose a new score or search for an existing score to update. The second option 
 
 An editor checks the submitted file and approves it. The protected workflow records the exact approved revision in Git history, updates the public catalogue and waits for deployment. No account email or private submission notes are published.
 
+## Editor catalogue management
+
+Only an enabled editor can inspect the immutable PDF and metadata hashes and confirm a move/rename, metadata-only change, or removal. Each confirmed action creates a private PR containing a reviewed command, then dispatches the existing trusted workflow. Both the source PDF and metadata revision must match and a move must not overwrite an existing destination. No file is reuploaded; moves reuse existing Git blobs and preserve sidecar metadata and recordings, while metadata-only edits keep the PDF bytes and any matching recordings. Removal deletes only the selected PDF and sidecar from the current public library, preserving history in Git. A move changes its public URL. The workflow rejects mixed command/file submissions. Publication is serialized with normal uploads and the portal checks deployment status automatically while the submissions view is open.
+
 ## Operation
 
 The portal uses the Free Supabase project, restricted membership, custom SMTP, server-only repository-scoped GitHub credentials and the existing GitHub Pages deployment. Keep unrestricted signup disabled and renew repository-scoped credentials before expiry. Validate both an actual new submission and a replacement before relying on the portal for routine publication.
