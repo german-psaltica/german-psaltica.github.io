@@ -134,9 +134,13 @@ Deno.serve(async(req)=>{
     need(!r.error,"Freischaltung fehlgeschlagen.",503);await audit(null,user.id,"invite",{role});return json({ok:true});
   }
   if(action==="begin"){
-    const path=pdfPath(body.path),metadata=validateMeta(body.metadata);await officialTarget(path);
+    const path=pdfPath(body.path),metadata=validateMeta(body.metadata);
+    const kind=body.kind??"new";need(kind==="new"||kind==="replace","Ungültige Einreichungsart.");
+    const existing=await officialTarget(path);
+    need(kind==="replace"?!!existing:!existing,kind==="replace"?"Die ausgewählte Note ist nicht mehr vorhanden.":"Diese Note existiert bereits. Bitte als Aktualisierung einreichen.",409);
+    const before=existing?.sha||null;
     need(body.rights===true,"Veröffentlichungsrechte müssen bestätigt werden.");
-    const r=await service.from("gp_submissions").insert({owner_id:user.id,target_path:path,metadata,note:text(String(body.note||"").replace(/\r?\n/g," "),2000),rights_confirmed:true,pdf_required:true}).select("*").single();
+    const r=await service.from("gp_submissions").insert({owner_id:user.id,target_path:path,metadata,note:text(String(body.note||"").replace(/\r?\n/g," "),2000),rights_confirmed:true,pdf_required:true,submission_kind:kind,target_base_sha:before}).select("*").single();
     need(!r.error,"Entwurf konnte nicht gespeichert werden.",503);await audit(r.data.id,user.id,"draft_created");
     return json({id:r.data.id,prefix:user.id+"/"+r.data.id+"/"});
   }
@@ -147,7 +151,8 @@ Deno.serve(async(req)=>{
     try{
       const data=await asset(row,"score.pdf"),header=new TextDecoder().decode(data.slice(0,16)),tail=new TextDecoder().decode(data.slice(-2048));
       need(/^%PDF-[12]\.\d/.test(header)&&tail.includes("%%EOF"),"Ungültige PDF-Datei.");
-      const path=pdfPath(row.target_path);await officialTarget(path);
+      const path=pdfPath(row.target_path);const current=await officialTarget(path);
+      if(row.submission_kind!=="legacy")need((current?.sha||null)===row.target_base_sha,"Die veröffentlichte Note wurde inzwischen geändert. Bitte neu einreichen.",409);
       const entry=await blobEntry(path,data), metadata=validateMeta(row.metadata);
       const entries=[entry], recordings=[];
       if(body.audio===true){
@@ -156,6 +161,7 @@ Deno.serve(async(req)=>{
         recordings.push({path:sha+".mp3",sha,title:text(body.audio_title||"Aufnahme"),performer:text(body.performer||"")});
       }
       const manifest={...metadata,pdf_sha:entry.sha,recordings};entries.push(await blobEntry(".gp-metadata/"+path+".json",new TextEncoder().encode(JSON.stringify(manifest,null,2)+"\n")));
+      if(row.submission_kind!=="legacy")entries.push(await blobEntry(".gp-review/target.json",new TextEncoder().encode(JSON.stringify({schema:1,path,previous_sha:row.target_base_sha})+"\n")));
       const base=await gh(SUB,"git/ref/heads/main"), parent=base.object.sha, commit=await gh(SUB,"git/commits/"+parent);
       const tree=await gh(SUB,"git/trees","POST",{base_tree:commit.tree.sha,tree:entries});
       const made=await gh(SUB,"git/commits","POST",{message:"Portal-Einreichung "+row.id,tree:tree.sha,parents:[parent]});
@@ -169,6 +175,7 @@ Deno.serve(async(req)=>{
   if(action==="approve"){
     need(isEditor&&row.state==="submitted","Redaktion und offene Einreichung erforderlich.",403);
     need(SHA.test(body.reviewed_commit||"")&&body.reviewed_commit===row.github_head,"Geprüfter Commit stimmt nicht überein.",409);
+    const current=await officialTarget(pdfPath(row.target_path));if(row.submission_kind!=="legacy")need((current?.sha||null)===row.target_base_sha,"Die veröffentlichte Note wurde inzwischen geändert. Bitte neu prüfen und einreichen.",409);
     const pr=await gh(SUB,"pulls/"+row.github_pr);need(pr.state==="open"&&!pr.draft&&pr.head.sha===row.github_head&&pr.base.ref==="main"&&pr.head.repo.full_name===SUB,"GitHub-Einreichung wurde geändert.",409);
     await transition(row.id,"submitted","approving",{reviewer_id:user.id,reviewed_at:new Date().toISOString()});
     // A dispatch failure may be ambiguous: do not automatically retry with write access.
