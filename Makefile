@@ -15,8 +15,8 @@ generate:
 build: generate
 	$(HUGO) --minify --cleanDestinationDir $(if $(BASEURL),--baseURL "$(BASEURL)")
 	# Remove internal notation workflow artifacts from the generated site, never the source repository.
-	rm -rf -- public/library/.github
-	@test ! -e public/library/.github || (echo "Private notation workflow files must not be published." >&2; exit 1)
+	rm -rf -- public/library/.github public/library/.gp-metadata public/library/.gp-audio
+	@test ! -e public/library/.github && test ! -e public/library/.gp-metadata && test ! -e public/library/.gp-audio || (echo "Private notation workflow files must not be published." >&2; exit 1)
 
 serve: generate
 	$(HUGO) server --bind 127.0.0.1 --port $(PORT) --disableFastRender

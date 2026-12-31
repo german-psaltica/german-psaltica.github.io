@@ -84,6 +84,16 @@
   }
 
   var cards = Array.prototype.slice.call(grid.querySelectorAll(".doc-card"));
+  var metadataAPI = window.GPCatalogMetadata;
+  var metadataFilters = Array.prototype.slice.call(document.querySelectorAll("[data-meta-filter]"));
+  var calendarInput = document.getElementById("filter-calendar");
+  var dateInput = document.getElementById("filter-liturgical-date");
+  var advanced = document.getElementById("catalog-facets");
+  var cardMetadata = new Map(cards.map(function(card){
+    try {return [card,JSON.parse(card.dataset.meta || "{}") || {}];}
+    catch (_) {return [card,{}];}
+  }));
+
   var searchInput = document.getElementById("library-search");
   var categorySelect = document.getElementById("filter-category");
   var modeSelect = document.getElementById("filter-mode");
@@ -138,6 +148,18 @@
     sortSelect.value = state.sort;
   }
   archiveInput.checked = state.archive;
+  metadataFilters.forEach(function(select){
+    var value = params.get(select.dataset.metaFilter) || "";
+    if(Array.from(select.options).some(function(o){return o.value===value;}))select.value=value;
+    if(value && advanced)advanced.open=true;
+  });
+  if(calendarInput){
+    var saved = "new";
+    try {saved=localStorage.getItem("gp-calendar") || "new";}catch(_){}
+    calendarInput.value=(params.get("calendar") || saved)==="old"?"old":"new";
+  }
+  if(dateInput){dateInput.value=params.get("date") || "";if(dateInput.value&&advanced)advanced.open=true;}
+
 
   function currentQuery() {
     return normalize(searchInput.value);
@@ -165,10 +187,14 @@
         return cardSearch.indexOf(token) !== -1;
       });
       var categoryOk = !category || cardCategory === category;
-      var modeOk = !mode || (mode === "none" ? cardMode === "" : cardMode === mode);
+      var meta = cardMetadata.get(card) || {};
+      var modes = Array.isArray(meta.modes) ? meta.modes.map(String) : (cardMode ? [cardMode] : []);
+      var modeOk = !mode || (mode === "none" ? modes.length===0 : modes.includes(mode));
+      var metaOk = !metadataAPI || metadataFilters.every(function(select){return metadataAPI.matches(meta, select.dataset.metaFilter, select.value);});
+      var dateOk = !metadataAPI || metadataAPI.matchesDate(meta,dateInput ? dateInput.value : "",calendarInput ? calendarInput.value : "new");
       var sectionOk = !state.section || cardSection === state.section || cardSection.indexOf(sectionPrefix) === 0;
       var archiveOk = archive || !isArchive || archiveContext;
-      var visible = searchOk && categoryOk && modeOk && sectionOk && archiveOk;
+      var visible = searchOk && categoryOk && modeOk && sectionOk && archiveOk && metaOk && dateOk;
 
       card.hidden = !visible;
       if (visible) {
@@ -198,6 +224,8 @@
     if (modeLabel) {
       activeParts.push("Modus: " + modeLabel);
     }
+    metadataFilters.forEach(function(select){if(select.value)activeParts.push((select.getAttribute("aria-label") || select.parentElement.querySelector("span").textContent) + ": " + selectedLabel(select));});
+    if(dateInput && dateInput.value)activeParts.push("Datum: "+dateInput.value+" · "+selectedLabel(calendarInput));
     if (state.sectionName) {
       activeParts.push("Bereich: " + state.sectionName);
     }
@@ -270,6 +298,9 @@
       if (state.sectionName) {
         next.set("sectionName", state.sectionName);
       }
+      metadataFilters.forEach(function(select){if(select.value)next.set(select.dataset.metaFilter,select.value);});
+      if(dateInput && dateInput.value)next.set("date",dateInput.value);
+      if(calendarInput && calendarInput.value==="old")next.set("calendar","old");
       var queryString = next.toString();
       var nextUrl = window.location.pathname + (queryString ? "?" + queryString : "") + window.location.hash;
       window.history.replaceState(null, "", nextUrl);
@@ -304,12 +335,20 @@
     apply(true);
   });
 
+  metadataFilters.forEach(function(select){select.addEventListener("change",function(){apply(true);});});
+  if(dateInput)dateInput.addEventListener("change",function(){apply(true);});
+  if(calendarInput)calendarInput.addEventListener("change",function(){
+    try{localStorage.setItem("gp-calendar",calendarInput.value);}catch(_){}
+    apply(true);
+  });
   function resetFilters() {
     searchInput.value = "";
     categorySelect.value = "";
     modeSelect.value = "";
     sortSelect.value = "title";
     archiveInput.checked = false;
+    metadataFilters.forEach(function(select){select.value="";});
+    if(dateInput)dateInput.value="";
     state.section = "";
     state.sectionName = "";
     apply(true);
@@ -353,6 +392,18 @@
     modeSelect.value = state.mode;
     sortSelect.value = state.sort;
     archiveInput.checked = state.archive;
+  metadataFilters.forEach(function(select){
+    var value = params.get(select.dataset.metaFilter) || "";
+    if(Array.from(select.options).some(function(o){return o.value===value;}))select.value=value;
+    if(value && advanced)advanced.open=true;
+  });
+  if(calendarInput){
+    var saved = "new";
+    try {saved=localStorage.getItem("gp-calendar") || "new";}catch(_){}
+    calendarInput.value=(params.get("calendar") || saved)==="old"?"old":"new";
+  }
+  if(dateInput){dateInput.value=params.get("date") || "";if(dateInput.value&&advanced)advanced.open=true;}
+
     apply(false);
   });
 

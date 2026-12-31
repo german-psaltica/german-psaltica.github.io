@@ -1,0 +1,14 @@
+{
+  "books": {"menaion":"Menäon","triodion":"Triodion","pentecostarion":"Pentekostarion","octoechos":"Oktoichos / Parakletike","horologion":"Horologion","irmologion":"Irmologion","euchologion":"Euchologion","other":"Sonstiges"},
+  "services": {"liturgy":"Göttliche Liturgie","presanctified":"Liturgie der vorgeweihten Gaben","orthros":"Orthros / Morgenlob","vespers":"Vesper","compline":"Komplet","hours":"Stundengebete","midnight":"Mitternachtsgebet","typika":"Typika","sacrament":"Sakrament / Weihe","memorial":"Totengedenken","other":"Andere Gottesdienste"},
+  "genres": {"troparion":"Troparion","apolytikion":"Apolytikion","kontakion":"Kondakion","sticheron":"Stichiron","cherubikon":"Cherubikon","trisagion":"Trisagion","koinonikon":"Kinonikon","canon":"Kanon","katavasia":"Katavasie","irmos":"Irmos","doxology":"Doxologie","liturgical_responses":"Liturgika","psalm":"Psalm","antiphon":"Antiphon","prokeimenon":"Prokeimenon","akathist":"Akathistos","other":"Sonstiger Gesang"},
+  "styles": {"heirmologic":"Heirmologisch","sticheraric":"Sticherarisch","papadic":"Papadisch","other":"Sonstige"},
+  "scopes": {"hymn":"Einzelgesang","collection":"Sammlung","service":"Vollständiger Gottesdienst"},
+  "notations": {"byzantine":"Byzantinische Notation","western":"Westliche Notation","both":"Beide Notationssysteme","text":"Nur Text"},
+  "formats": {"typeset":"Digital gesetzt","handwritten":"Handschriftlich","historical_scan":"Historischer Scan","other":"Sonstige"},
+  "versions": {"current":"Aktuelle Fassung","preliminary":"Vorläufige Fassung","archive":"Archivfassung"},
+  "languages": {"de":"Deutsch","el":"Griechisch","de-el":"Deutsch / Griechisch","other":"Andere Sprache"},
+  "occasion_types": {"fixed":"Festes Datum","pascha":"Beweglich (relativ zu Pascha)","weekly":"Wöchentlich","general":"Allgemein"},
+  "weekdays": {"1":"Montag","2":"Dienstag","3":"Mittwoch","4":"Donnerstag","5":"Freitag","6":"Samstag","7":"Sonntag"},
+  "calendar_usage": {"both":"Beide Kalender","new":"Neuer Kalender","old":"Alter Kalender"}
+}

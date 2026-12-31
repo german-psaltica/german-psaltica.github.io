@@ -30,7 +30,7 @@ timeZone = "Europe/Vienna"
   [[module.mounts]]
     source = "notations"
     target = "static/library"
-    files = ["! .github/**"]
+    files = ["! .github/**", "! .gp-metadata/**", "! .gp-audio/**"]
 
 [markup.goldmark.renderer]
   unsafe = true

@@ -5,6 +5,7 @@
   data-section="{{ .Params.sectionKey }}"
   data-mode="{{ with .Params.mode }}{{ . }}{{ end }}"
   data-archive="{{ if $archive }}true{{ else }}false{{ end }}"
+  data-meta="{{ .Params.metadata | jsonify }}"
   data-title="{{ .Title }}"
   data-pages="{{ .Params.pages | default 0 }}"
   data-created="{{ .Params.created }}"
@@ -27,6 +28,7 @@
     <span class="doc-card__body">
       <span class="doc-card__title">{{ .Title }}</span>
       <span class="doc-card__context">{{ .Params.sectionLabel }}</span>
+      {{ if .Params.metadata.recordings }}<span class="doc-card__meta">♪ Aufnahme verfügbar</span>{{ end }}
       <span class="doc-card__meta">
         {{ with .Params.pages }}{{ . }} {{ if eq . 1 }}Seite{{ else }}Seiten{{ end }}{{ else }}PDF{{ end }}
         <span aria-hidden="true">·</span> {{ .Params.sizeLabel }}

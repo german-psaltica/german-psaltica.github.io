@@ -44,6 +44,17 @@
     </section>
 
     <aside class="doc-sidebar">
+      {{ with .Params.metadata.recordings }}
+      <div class="meta-card recording-card">
+        <h2>Aufnahmen</h2>
+        {{ range . }}
+        <div class="recording-item">
+          <h3>{{ .title }}</h3>{{ with .performer }}<p>{{ . }}</p>{{ end }}
+          <audio controls preload="none" src="{{ .url | relURL }}">Dein Browser unterstützt keine Audiowiedergabe.</audio>
+        </div>
+        {{ end }}
+      </div>
+      {{ end }}
       <div class="meta-card">
         <h2>Details</h2>
         <dl class="meta-list">
@@ -53,6 +64,21 @@
           </div>
           {{ with .Params.modeLabel }}
           <div><dt>Modus</dt><dd>{{ . }}</dd></div>
+          {{ end }}
+          {{ with .Params.metadata }}
+          {{ $meta := . }}
+          {{ $fields := slice (dict "key" "books" "label" "Liturgisches Buch") (dict "key" "services" "label" "Gottesdienst") (dict "key" "genres" "label" "Gesangsform") (dict "key" "styles" "label" "Melodischer Stil") (dict "key" "languages" "label" "Sprache") }}
+          {{ range $field := $fields }}
+          {{ with index $meta $field.key }}
+          <div><dt>{{ $field.label }}</dt><dd>{{ range $i, $value := . }}{{ if $i }}, {{ end }}{{ index (index hugo.Data.taxonomy $field.key) $value }}{{ end }}</dd></div>
+          {{ end }}
+          {{ end }}
+          {{ with .feast }}<div><dt>Fest / Gedenktag</dt><dd>{{ . }}</dd></div>{{ end }}
+          {{ with .fixed_date }}<div><dt>Liturgisches Datum</dt><dd>{{ . }}</dd></div>{{ end }}
+          {{ with .composer }}<div><dt>Komponist</dt><dd>{{ . }}</dd></div>{{ end }}
+          {{ with .translator }}<div><dt>Übersetzung</dt><dd>{{ . }}</dd></div>{{ end }}
+          {{ with .arranger }}<div><dt>Bearbeitung</dt><dd>{{ . }}</dd></div>{{ end }}
+          {{ with .source }}<div><dt>Quelle</dt><dd>{{ . }}</dd></div>{{ end }}
           {{ end }}
           <div><dt>Seiten</dt><dd>{{ with .Params.pages }}{{ . }}{{ else }}–{{ end }}</dd></div>
           <div><dt>Dateigröße</dt><dd>{{ .Params.sizeLabel }}</dd></div>

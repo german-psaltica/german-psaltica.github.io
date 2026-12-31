@@ -58,6 +58,28 @@
       <button type="button" class="button button--ghost button--small" id="library-reset">Zurücksetzen</button>
     </div>
 
+    <details class="catalog-facets" id="catalog-facets">
+      <summary>Weitere Filter</summary>
+      <div class="catalog-facets__grid">
+        {{ $fields := slice (dict "key" "books" "label" "Liturgisches Buch") (dict "key" "services" "label" "Gottesdienst") (dict "key" "genres" "label" "Gesangsform") (dict "key" "styles" "label" "Melodischer Stil") (dict "key" "scopes" "label" "Umfang") (dict "key" "notations" "label" "Notationssystem") (dict "key" "formats" "label" "Ausführung") (dict "key" "versions" "label" "Fassung") (dict "key" "languages" "label" "Sprache") }}
+        {{ range $field := $fields }}
+        <label class="catalog-facet"><span>{{ $field.label }}</span>
+          <select data-meta-filter="{{ $field.key }}" aria-label="{{ $field.label }}">
+            <option value="">Alle</option>
+            {{ range $key, $label := index hugo.Data.taxonomy $field.key }}
+            <option value="{{ $key }}">{{ $label }}</option>
+            {{ end }}
+            <option value="unknown">Ohne Angabe</option>
+          </select>
+        </label>
+        {{ end }}
+        <label class="catalog-facet"><span>Aufnahme</span><select data-meta-filter="recordings"><option value="">Alle</option><option value="yes">Mit Aufnahme</option><option value="no">Ohne Aufnahme</option></select></label>
+        <label class="catalog-facet"><span>Liturgisches Datum</span><input id="filter-liturgical-date" type="date" min="1900-01-01" max="2799-12-31"></label>
+        <label class="catalog-facet"><span>Kalender</span><select id="filter-calendar"><option value="new">Neuer Kalender</option><option value="old">Alter Kalender</option></select></label>
+      </div>
+      <p class="catalog-facets__hint">Datumsfilter zeigen klassifizierte feste und bewegliche Feste sowie wöchentliche Gesänge; kein vollständiger Gottesdienstkalender. Ältere Noten ohne Angaben bleiben über die allgemeine Suche auffindbar.</p>
+    </details>
+
     <div class="catalog-toolbar__status">
       <p id="library-count" aria-live="polite">{{ len $docs }} Noten</p>
       <p id="library-filter-summary" class="catalog-toolbar__summary" hidden></p>
