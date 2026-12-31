@@ -1,5 +1,5 @@
 /** Private portal API. Deploy only after publication contract and SMTP are verified. */
-import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 const ORIGIN="https://german-psaltica.github.io";
 const SUB="german-psaltica/submissions", NOTES="german-psaltica/notations";
 const MAX=10*1024*1024; const SHA=/^[a-f0-9]{40}$/;
@@ -7,7 +7,8 @@ const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{...cors,"Content-Type":"application/json"}});
 class PortalError extends Error{constructor(message:string,readonly status=400){super(message)}}
 const need=(b:unknown,msg:string,status=400)=>{if(!b)throw new PortalError(msg,status)};
-const service=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+const secrets=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}");
+const service=createClient(Deno.env.get("SUPABASE_URL")!,secrets.default||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
 const enumFields:Record<string,string[]>={
  books:["menaion","triodion","pentecostarion","octoechos","horologion","irmologion","euchologion","other"],
  services:["liturgy","presanctified","orthros","vespers","compline","hours","midnight","typika","sacrament","memorial","other"],
@@ -95,7 +96,8 @@ Deno.serve(async(req)=>{
  if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({error:"Nicht erlaubter Ursprung."},403);
  try{
   const token=(req.headers.get("authorization")||"").replace(/^Bearer /i,"");
-  const auth=await service.auth.getUser(token);need(!auth.error&&auth.data.user,"Anmeldung erforderlich.",401);
+  need(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token),"Anmeldung erforderlich.",401);
+  const auth=await service.auth.getUser(token);need(!auth.error&&auth.data.user&&auth.data.user.email_confirmed_at,"Anmeldung erforderlich.",401);
   const user=auth.data.user!;
   const member=await service.from("gp_members").select("role,email").eq("user_id",user.id).eq("enabled",true).maybeSingle();
   need(!member.error&&member.data&&member.data.email===user.email?.toLowerCase(),"Kein freigeschalteter Zugang.",403);

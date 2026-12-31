@@ -9,7 +9,7 @@
  function option(v,t){const o=el("option",t);o.value=v;return o}
  function button(t,fn,secondary=false){const b=el("button",t);b.type="button";if(secondary)b.className="secondary";b.addEventListener("click",()=>run(fn,b));return b}
  async function run(fn,b){if(b)b.disabled=true;try{status("");await fn()}catch(e){status(e.message||"Vorgang fehlgeschlagen.")}finally{if(b)b.disabled=false}}
- const headers=()=>({"apikey":cfg.publishableKey,"Authorization":"Bearer "+(session?.access_token||cfg.publishableKey)});
+ const headers=()=>({"apikey":cfg.publishableKey,...(session?.access_token?{"Authorization":"Bearer "+session.access_token}:{})});
  async function request(url,opts={}){
   const res=await fetch(url,opts); let result; try{result=await res.json()}catch{result={}};
   if(!res.ok)throw Error(result.error_description||result.msg||result.error||"Vorgang fehlgeschlagen ("+res.status+").");return result;
