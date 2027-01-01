@@ -74,7 +74,17 @@
           {{ end }}
           {{ end }}
           {{ with .feast }}<div><dt>Fest / Gedenktag</dt><dd>{{ . }}</dd></div>{{ end }}
-          {{ with .fixed_date }}<div><dt>Liturgisches Datum</dt><dd>{{ . }}</dd></div>{{ end }}
+          {{ with .fixed_date }}
+          {{ $parts := split . "-" }}
+          {{ $months := dict "01" "Januar" "02" "Februar" "03" "März" "04" "April" "05" "Mai" "06" "Juni" "07" "Juli" "08" "August" "09" "September" "10" "Oktober" "11" "November" "12" "Dezember" }}
+          <div><dt>Liturgisches Datum</dt><dd>{{ strings.TrimPrefix "0" (index $parts 1) }}. {{ index $months (index $parts 0) }}</dd></div>
+          {{ end }}
+          {{ if isset . "pascha_offset" }}
+          {{ $offset := int .pascha_offset }}
+          <div><dt>Beweglicher Festtag</dt><dd>{{ if eq $offset 0 }}Pascha{{ else if eq $offset -7 }}Palmsonntag{{ else if eq $offset 39 }}Christi Himmelfahrt{{ else if eq $offset 49 }}Pfingsten{{ else if lt $offset 0 }}{{ sub 0 $offset }} {{ if eq $offset -1 }}Tag{{ else }}Tage{{ end }} vor Pascha{{ else }}{{ $offset }} {{ if eq $offset 1 }}Tag{{ else }}Tage{{ end }} nach Pascha{{ end }}</dd></div>
+          {{ end }}
+          {{ with .weekday }}<div><dt>Wochentag</dt><dd>{{ index hugo.Data.taxonomy.weekdays (printf "%v" .) }}</dd></div>{{ end }}
+          {{ with .calendar_usage }}<div><dt>Kalender</dt><dd>{{ index hugo.Data.taxonomy.calendar_usage . }}</dd></div>{{ end }}
           {{ with .composer }}<div><dt>Komponist</dt><dd>{{ . }}</dd></div>{{ end }}
           {{ with .translator }}<div><dt>Übersetzung</dt><dd>{{ . }}</dd></div>{{ end }}
           {{ with .arranger }}<div><dt>Bearbeitung</dt><dd>{{ . }}</dd></div>{{ end }}

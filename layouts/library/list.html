@@ -74,10 +74,29 @@
         </label>
         {{ end }}
         <label class="catalog-facet"><span>Aufnahme</span><select data-meta-filter="recordings"><option value="">Alle</option><option value="yes">Mit Aufnahme</option><option value="no">Ohne Aufnahme</option></select></label>
-        <label class="catalog-facet"><span>Liturgisches Datum</span><input id="filter-liturgical-date" type="date" min="1900-01-01" max="2799-12-31"></label>
-        <label class="catalog-facet"><span>Kalender</span><select id="filter-calendar"><option value="new">Neuer Kalender</option><option value="old">Alter Kalender</option></select></label>
+        <label class="catalog-facet"><span>Liturgischer Tag</span>
+          <select id="filter-liturgical-day"><option value="">Alle Tage</option>{{ range seq 1 31 }}<option value="{{ printf "%02d" . }}">{{ . }}.</option>{{ end }}</select>
+        </label>
+        <label class="catalog-facet"><span>Liturgischer Monat</span>
+          <select id="filter-liturgical-month"><option value="">Alle Monate</option>
+            {{ range $i, $month := slice "Januar" "Februar" "März" "April" "Mai" "Juni" "Juli" "August" "September" "Oktober" "November" "Dezember" }}<option value="{{ printf "%02d" (add $i 1) }}">{{ $month }}</option>{{ end }}
+          </select>
+        </label>
+        <label class="catalog-facet"><span>Kalender</span><select id="filter-calendar"><option value="">Alle Kalender</option><option value="new">Neuer Kalender</option><option value="old">Alter Kalender</option><option value="both">Beide Kalender</option><option value="unknown">Ohne Angabe</option></select></label>
+        <label class="catalog-facet"><span>Liturgischer Anlass</span>
+          <select data-meta-filter="occasion_types"><option value="">Alle</option>{{ range $key, $label := hugo.Data.taxonomy.occasion_types }}<option value="{{ $key }}">{{ $label }}</option>{{ end }}<option value="unknown">Ohne Angabe</option></select>
+        </label>
+        <label class="catalog-facet"><span>Fest / Gedenktag</span>
+          <select data-meta-filter="feast"><option value="">Alle</option></select>
+        </label>
+        <label class="catalog-facet"><span>Beweglicher Festtag</span>
+          <select data-meta-filter="pascha_offset"><option value="">Alle</option></select>
+        </label>
+        <label class="catalog-facet"><span>Wochentag</span>
+          <select data-meta-filter="weekday"><option value="">Alle</option>{{ range $key, $label := hugo.Data.taxonomy.weekdays }}<option value="{{ $key }}">{{ $label }}</option>{{ end }}</select>
+        </label>
       </div>
-      <p class="catalog-facets__hint">Datumsfilter zeigen klassifizierte feste und bewegliche Feste sowie wöchentliche Gesänge; kein vollständiger Gottesdienstkalender. Ältere Noten ohne Angaben bleiben über die allgemeine Suche auffindbar.</p>
+      <p class="catalog-facets__hint">Tag und Monat beziehen sich auf das wiederkehrende liturgische Datum, ohne Umrechnung in ein Kalenderjahr. Bewegliche Feste und wöchentliche Gesänge lassen sich nach Anlass bzw. Wochentag filtern. Ältere Noten ohne Angaben bleiben über die allgemeine Suche auffindbar.</p>
     </details>
 
     <div class="catalog-toolbar__status">
