@@ -32,6 +32,10 @@ Einmalig:
 2. Für eine öffentliche Website das Repository `website` öffentlich machen, oder GitHub Pro, Team bzw. Enterprise nutzen.
 3. Fine-grained PAT mit **Contents: Read** auf `german-psaltica/notations` und `german-psaltica/german-psaltica.github.io` als Secret `NOTATIONS_READ_TOKEN` hinterlegen.
 
+## Redaktion
+
+Einreichungen erfolgen im privaten Repository [submissions](https://github.com/german-psaltica/submissions). Die Freigabe und Veröffentlichung erfolgen über den geschützten GitHub-Actions-Workflow im Notenrepository. Der frühere Supabase-Redaktionsbereich ist auf dem Branch `draft/editorial-portal` archiviert. Die statische Bibliothek einschließlich Filter, Metadaten und Aufnahmen benötigt Supabase nicht.
+
 ## Rechte
 
 Die Rechte an den Noten liegen bei den jeweiligen Urheberinnen und Urhebern. Die Website stellt die PDFs zur Einsicht und zum Studium bereit. Weitere Hinweise stehen auf `/ueber/`.
