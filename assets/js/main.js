@@ -87,7 +87,8 @@
   var metadataAPI = window.GPCatalogMetadata;
   var metadataFilters = Array.prototype.slice.call(document.querySelectorAll("[data-meta-filter]"));
   var calendarInput = document.getElementById("filter-calendar");
-  var dateInput = document.getElementById("filter-liturgical-date");
+  var dayInput = document.getElementById("filter-liturgical-day");
+  var monthInput = document.getElementById("filter-liturgical-month");
   var advanced = document.getElementById("catalog-facets");
   var cardMetadata = new Map(cards.map(function(card){
     try {return [card,JSON.parse(card.dataset.meta || "{}") || {}];}
@@ -148,17 +149,38 @@
     sortSelect.value = state.sort;
   }
   archiveInput.checked = state.archive;
+  // Populate named occasions and Pascha-relative dates from the available metadata.
   metadataFilters.forEach(function(select){
-    var value = params.get(select.dataset.metaFilter) || "";
-    if(Array.from(select.options).some(function(o){return o.value===value;}))select.value=value;
-    if(value && advanced)advanced.open=true;
+    var key = select.dataset.metaFilter;
+    if (key !== "feast" && key !== "pascha_offset") return;
+    var values = Array.from(new Set(Array.from(cardMetadata.values()).map(function(meta){return meta[key];}).filter(function(value){return key === "pascha_offset" ? Number.isInteger(value) : typeof value === "string" && value.trim();})));
+    values.sort(key === "pascha_offset" ? function(a,b){return a-b;} : function(a,b){return a.localeCompare(b,"de");});
+    values.forEach(function(value){select.add(new Option(key==="pascha_offset" && metadataAPI ? metadataAPI.paschaLabel(value) : value, String(value)));});
+    if (!values.length) {select.options[0].textContent = "Keine Angaben";select.disabled = true;}
   });
-  if(calendarInput){
-    var saved = "new";
-    try {saved=localStorage.getItem("gp-calendar") || "new";}catch(_){}
-    calendarInput.value=(params.get("calendar") || saved)==="old"?"old":"new";
+  function setSelect(select, value) {
+    if (!select) return;
+    select.value = Array.from(select.options).some(function(o){return o.value===value;}) ? value : "";
   }
-  if(dateInput){dateInput.value=params.get("date") || "";if(dateInput.value&&advanced)advanced.open=true;}
+  function updateDays() {
+    if (!dayInput || !monthInput || !metadataAPI) return;
+    var max = metadataAPI.monthDays(monthInput.value);
+    Array.from(dayInput.options).forEach(function(option){option.disabled = !!option.value && Number(option.value) > max;});
+    if (Number(dayInput.value) > max) dayInput.value = "";
+  }
+  function loadFacets(queryParams) {
+    metadataFilters.forEach(function(select){
+      setSelect(select, queryParams.get(select.dataset.metaFilter) || "");
+      if(select.value && advanced)advanced.open=true;
+    });
+    setSelect(calendarInput, queryParams.get("calendar") || "");
+    var oldDate = metadataAPI && metadataAPI.parseDate(queryParams.get("date"));
+    setSelect(monthInput, queryParams.get("month") || (oldDate && oldDate.month) || "");
+    setSelect(dayInput, queryParams.get("day") || (oldDate && oldDate.day) || "");
+    updateDays();
+    if (advanced && ((calendarInput && calendarInput.value) || (dayInput && dayInput.value) || (monthInput && monthInput.value))) advanced.open = true;
+  }
+  loadFacets(params);
 
 
   function currentQuery() {
@@ -191,7 +213,7 @@
       var modes = Array.isArray(meta.modes) ? meta.modes.map(String) : (cardMode ? [cardMode] : []);
       var modeOk = !mode || (mode === "none" ? modes.length===0 : modes.includes(mode));
       var metaOk = !metadataAPI || metadataFilters.every(function(select){return metadataAPI.matches(meta, select.dataset.metaFilter, select.value);});
-      var dateOk = !metadataAPI || metadataAPI.matchesDate(meta,dateInput ? dateInput.value : "",calendarInput ? calendarInput.value : "new");
+      var dateOk = !metadataAPI || metadataAPI.matchesDate(meta,monthInput ? monthInput.value : "",dayInput ? dayInput.value : "") && metadataAPI.matchesCalendar(meta,calendarInput ? calendarInput.value : "");
       var sectionOk = !state.section || cardSection === state.section || cardSection.indexOf(sectionPrefix) === 0;
       var archiveOk = archive || !isArchive || archiveContext;
       var visible = searchOk && categoryOk && modeOk && sectionOk && archiveOk && metaOk && dateOk;
@@ -225,7 +247,10 @@
       activeParts.push("Modus: " + modeLabel);
     }
     metadataFilters.forEach(function(select){if(select.value)activeParts.push((select.getAttribute("aria-label") || select.parentElement.querySelector("span").textContent) + ": " + selectedLabel(select));});
-    if(dateInput && dateInput.value)activeParts.push("Datum: "+dateInput.value+" · "+selectedLabel(calendarInput));
+    var dayLabel = dayInput ? selectedLabel(dayInput) : "";
+    var monthLabel = monthInput ? selectedLabel(monthInput) : "";
+    if(dayLabel || monthLabel)activeParts.push("Liturgisches Datum: "+[dayLabel,monthLabel].filter(Boolean).join(" "));
+    if(calendarInput && calendarInput.value)activeParts.push("Kalender: "+selectedLabel(calendarInput));
     if (state.sectionName) {
       activeParts.push("Bereich: " + state.sectionName);
     }
@@ -299,8 +324,9 @@
         next.set("sectionName", state.sectionName);
       }
       metadataFilters.forEach(function(select){if(select.value)next.set(select.dataset.metaFilter,select.value);});
-      if(dateInput && dateInput.value)next.set("date",dateInput.value);
-      if(calendarInput && calendarInput.value==="old")next.set("calendar","old");
+      if(dayInput && dayInput.value)next.set("day",dayInput.value);
+      if(monthInput && monthInput.value)next.set("month",monthInput.value);
+      if(calendarInput && calendarInput.value)next.set("calendar",calendarInput.value);
       var queryString = next.toString();
       var nextUrl = window.location.pathname + (queryString ? "?" + queryString : "") + window.location.hash;
       window.history.replaceState(null, "", nextUrl);
@@ -336,11 +362,9 @@
   });
 
   metadataFilters.forEach(function(select){select.addEventListener("change",function(){apply(true);});});
-  if(dateInput)dateInput.addEventListener("change",function(){apply(true);});
-  if(calendarInput)calendarInput.addEventListener("change",function(){
-    try{localStorage.setItem("gp-calendar",calendarInput.value);}catch(_){}
-    apply(true);
-  });
+  if(dayInput)dayInput.addEventListener("change",function(){apply(true);});
+  if(monthInput)monthInput.addEventListener("change",function(){updateDays();apply(true);});
+  if(calendarInput)calendarInput.addEventListener("change",function(){apply(true);});
   function resetFilters() {
     searchInput.value = "";
     categorySelect.value = "";
@@ -348,7 +372,10 @@
     sortSelect.value = "title";
     archiveInput.checked = false;
     metadataFilters.forEach(function(select){select.value="";});
-    if(dateInput)dateInput.value="";
+    if(dayInput)dayInput.value="";
+    if(monthInput)monthInput.value="";
+    if(calendarInput)calendarInput.value="";
+    updateDays();
     state.section = "";
     state.sectionName = "";
     apply(true);
@@ -392,17 +419,7 @@
     modeSelect.value = state.mode;
     sortSelect.value = state.sort;
     archiveInput.checked = state.archive;
-  metadataFilters.forEach(function(select){
-    var value = params.get(select.dataset.metaFilter) || "";
-    if(Array.from(select.options).some(function(o){return o.value===value;}))select.value=value;
-    if(value && advanced)advanced.open=true;
-  });
-  if(calendarInput){
-    var saved = "new";
-    try {saved=localStorage.getItem("gp-calendar") || "new";}catch(_){}
-    calendarInput.value=(params.get("calendar") || saved)==="old"?"old":"new";
-  }
-  if(dateInput){dateInput.value=params.get("date") || "";if(dateInput.value&&advanced)advanced.open=true;}
+    loadFacets(nextParams);
 
     apply(false);
   });

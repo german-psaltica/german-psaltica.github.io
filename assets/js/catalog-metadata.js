@@ -1,45 +1,38 @@
-/* Calendar matching only; not a full Typikon or daily service generator. */
+/* Recurring liturgical classifications, not a calendar-year calculation. */
 (function (root) {
   "use strict";
-  function gregorianJdn(y,m,d) {
-    var a=Math.floor((14-m)/12), yy=y+4800-a, mm=m+12*a-3;
-    return d+Math.floor((153*mm+2)/5)+365*yy+Math.floor(yy/4)-Math.floor(yy/100)+Math.floor(yy/400)-32045;
+  function monthDays(month) {
+    return [31,29,31,30,31,30,31,31,30,31,30,31][Number(month)-1] || 31;
   }
-  function julianJdn(y,m,d) {
-    var a=Math.floor((14-m)/12), yy=y+4800-a, mm=m+12*a-3;
-    return d+Math.floor((153*mm+2)/5)+365*yy+Math.floor(yy/4)-32083;
+  function parseDate(value) {
+    // Older links may contain YYYY-MM-DD. Interpret only month and day.
+    var match = /^(?:\d{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(value || "");
+    if (!match || Number(match[2]) > monthDays(match[1])) return null;
+    return {month:match[1],day:match[2]};
   }
-  function julianDate(jdn) {
-    var c=jdn+32082, d=Math.floor((4*c+3)/1461), e=c-Math.floor(1461*d/4), m=Math.floor((5*e+2)/153);
-    return { year:d-4800+Math.floor(m/10),month:m+3-12*Math.floor(m/10),day:e-Math.floor((153*m+2)/5)+1 };
+  function matchesDate(meta, month, day) {
+    if (!month && !day) return true;
+    if (meta.occasion_types !== "fixed") return false;
+    var fixed = parseDate(meta.fixed_date);
+    return !!fixed && (!month || fixed.month === month) && (!day || fixed.day === day);
   }
-  function orthodoxPaschaJdn(y) {
-    var a=y%4,b=y%7,c=y%19,d=(19*c+15)%30,e=(2*a+4*b-d+34)%7;
-    return julianJdn(y,Math.floor((d+e+114)/31),((d+e+114)%31)+1);
+  function matchesCalendar(meta, selection) {
+    if (!selection) return true;
+    if (selection === "unknown") return !meta.calendar_usage;
+    if (selection === "both") return meta.calendar_usage === "both";
+    return meta.calendar_usage === selection || meta.calendar_usage === "both";
   }
-  function pad(n){return String(n).padStart(2,"0");}
-  function matchesDate(meta, iso, calendar) {
-    if (!iso) return true;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
-    var parts=iso.split("-").map(Number), y=parts[0],m=parts[1],d=parts[2];
-    if(y<1900||y>2799||m<1||m>12||d<1||d>31)return false;
-    if(meta.calendar_usage && meta.calendar_usage!=="both" && meta.calendar_usage!==calendar) return false;
-    var j=gregorianJdn(y,m,d);
-    if(meta.occasion_types==="fixed"){
-      var date=calendar==="old"?julianDate(j):{month:m,day:d};
-      return meta.fixed_date===pad(date.month)+"-"+pad(date.day);
-    }
-    if(meta.occasion_types==="pascha"&&Number.isInteger(meta.pascha_offset))return j-orthodoxPaschaJdn(y)===meta.pascha_offset;
-    if(meta.occasion_types==="weekly"&&Number.isInteger(meta.weekday))return (j%7)+1===meta.weekday;
-    return false;
+  function paschaLabel(offset) {
+    var labels = {"-48":"Reiner Montag", "-8":"Lazarussamstag", "-7":"Palmsonntag", "-3":"Gründonnerstag", "-2":"Karfreitag", "-1":"Karsamstag", "0":"Pascha", "39":"Christi Himmelfahrt", "49":"Pfingsten", "56":"Allerheiligensonntag"};
+    return labels[offset] || Math.abs(offset) + (Math.abs(offset) === 1 ? " Tag" : " Tage") + (offset < 0 ? " vor Pascha" : " nach Pascha");
   }
   function matches(meta, key, selection){
     if(!selection)return true;
     if(key==="recordings") return selection==="yes"?!!(meta.recordings||[]).length:!(meta.recordings||[]).length;
     var value=meta[key];
     if(selection==="unknown")return value==null||value===""||(Array.isArray(value)&&value.length===0);
-    return Array.isArray(value)?value.map(String).includes(selection):String(value||"")===selection;
+    return Array.isArray(value)?value.map(String).includes(selection):String(value==null?"":value)===selection;
   }
-  var api={matchesDate:matchesDate,matches:matches,gregorianJdn:gregorianJdn,julianDate:julianDate,orthodoxPaschaJdn:orthodoxPaschaJdn};
+  var api={matchesDate:matchesDate,matchesCalendar:matchesCalendar,parseDate:parseDate,monthDays:monthDays,paschaLabel:paschaLabel,matches:matches};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.GPCatalogMetadata=api;
 })(typeof window!=="undefined"?window:this);
